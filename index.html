@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مساحتنا الخاصة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+          colors: { brand: { 50: '#fff1f2', 100: '#ffe4e6', 500: '#f43f5e', 600: '#e11d48', 700: '#be123c' } }
+        }
+      }
+    }
+  </script>
+  <!-- كود إشعارات OneSignal المعدل لمسار GitHub Pages -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
+      await OneSignal.init({
+        appId: "42025619-487b-468d-8a77-9594b1065edb",
+        serviceWorkerParam: { scope: "/our-space/" },
+        serviceWorkerPath: "/our-space/OneSignalSDKWorker.js",
+      });
+    });
+  </script>
+  <style>
+    * { font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { transition: background-color .25s, color .25s; }
+    .tab-pane { display: none; animation: fadeUp .25s ease; }
+    .tab-pane.active { display: block; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulseSoft { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    .pulse-btn { animation: pulseSoft 2s infinite; }
+    canvas { touch-action: none; }
+  </style>
+</head>
+<body class="bg-rose-50/60 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-24">
+
+  <!-- أغنية الخلفية (سمي ملفك bg.mp3 وضعه بجانب index.html) -->
+  <audio id="bgMusic" src="bg.mp3" loop playsinline preload="auto"></audio>
+
+  <!-- شاشة القفل -->
+  <div id="lockScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-rose-100 via-pink-50 to-amber-50 dark:from-slate-950 dark:via-slate-900 dark:to-rose-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white/90 dark:bg-slate-900/90 backdrop-blur-md rounded-3xl shadow-xl p-6 text-center border border-rose-100 dark:border-slate-800">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500 text-white flex items-center justify-center text-3xl shadow-lg">🔒</div>
+      <h1 class="text-2xl font-extrabold text-rose-600 dark:text-rose-400">مساحتنا الخاصة</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5">ادخل كلمة السر عشان تفتح مكاننا</p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="كلمة السر (الافتراضي: 1234)" class="w-full text-center tracking-widest text-lg font-bold px-4 py-3 rounded-2xl border border-rose-200 dark:border-slate-700 bg-rose-50/50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400" />
+      <p id="pinError" class="text-xs text-rose-600 mt-2 h-4"></p>
+      <button id="unlockBtn" class="w-full mt-3 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold shadow-md active:scale-95 transition">دخول 💖</button>
+      <button id="resetPinBtn" class="mt-3 text-xs text-slate-400 hover:text-rose-500 underline">تغيير كلمة السر؟</button>
+    </div>
+  </div>
+
+  <!-- الهيدر -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-rose-100 dark:border-slate-800 px-4 py-3">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <h1 class="font-extrabold text-lg text-rose-600 dark:text-rose-400 leading-tight">مساحتنا الخاصة 💖</h1>
+        <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="syncStatus">جاري الاتصال...</span>
+          <span>•</span>
+          <span id="userLabel" class="font-bold text-rose-500">أنا</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="bgMusicBtn" class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-slate-800 text-rose-600 flex items-center justify-center text-base" title="أغنية الخلفية">🔇</button>
+        <button id="switchUserBtn" class="px-2.5 py-1.5 rounded-xl bg-rose-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 text-xs font-bold">أنا/إنت</button>
+        <button id="themeBtn" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base">🌙</button>
+        <button id="lockBtn" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base" title="قفل">🔒</button>
+      </div>
+    </div>
+    <!-- شريط تنبيه الصلاة -->
+    <div id="prayerBanner" class="hidden max-w-2xl mx-auto mt-2 p-2 rounded-xl bg-emerald-600 text-white text-xs font-bold text-center cursor-pointer"></div>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="max-w-2xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- 1. الرئيسية / الطوارئ / التوافق -->
+    <section id="tab-home" class="tab-pane active space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800 text-center">
+        <h2 class="font-extrabold text-lg mb-1">صندوق الطوارئ 🚨</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">لو زهقانين دوسوا الزرار ده وهيجيلكم اقتراح فوري</p>
+        <button id="emergencyBtn" class="pulse-btn px-7 py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-red-500 text-white font-extrabold text-base shadow-lg active:scale-95 transition">اضغط هنا لو زهقانين</button>
+        <div id="emergencyResult" class="mt-4 p-4 rounded-2xl bg-rose-50 dark:bg-slate-800 text-sm font-bold text-rose-700 dark:text-rose-300 min-h-[56px] flex items-center justify-center">جاهزين للمفاجأة؟</div>
+        <div class="flex gap-2 mt-3">
+          <input id="newEmergencyInput" type="text" placeholder="أضف اقتراح طوارئ جديد..." class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none" />
+          <button id="addEmergencyBtn" class="px-4 py-2 rounded-xl bg-slate-800 dark:bg-rose-600 text-white text-sm font-bold">+</button>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-extrabold text-base">مقياس التوافق اليومي 🎯</h2>
+          <button id="nextVibeBtn" class="text-xs px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-slate-800 text-rose-600 font-bold">سؤال تاني</button>
+        </div>
+        <p id="vibeQuestion" class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3"></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-2xl bg-rose-50/70 dark:bg-slate-800">
+            <label class="text-xs font-bold text-rose-600 block mb-1">إجابتي (أنا)</label>
+            <input id="vibeMeInput" type="text" placeholder="اكتب إجابتك هنا..." class="w-full px-3 py-2 text-sm rounded-xl border border-rose-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+          <div class="p-3 rounded-2xl bg-indigo-50/70 dark:bg-slate-800">
+            <label class="text-xs font-bold text-indigo-600 dark:text-indigo-300 block mb-1">إجابتك (إنت)</label>
+            <input id="vibeYouInput" type="text" placeholder="اكتب إجابتك هنا..." class="w-full px-3 py-2 text-sm rounded-xl border border-indigo-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+        </div>
+        <div class="flex gap-2 mt-3">
+          <button id="saveVibeBtn" class="flex-1 py-2.5 rounded-xl bg-rose-500 text-white text-sm font-bold">حفظ الإجابات</button>
+          <button id="revealVibeBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-500 text-white text-sm font-bold">كشف التوافق 👀</button>
+        </div>
+        <div id="vibeResult" class="mt-3 text-sm text-center font-bold text-slate-600 dark:text-slate-300"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">كبسولة الزمن ⏳</h2>
+        <div class="space-y-2 mb-3">
+          <textarea id="capsuleText" rows="2" placeholder="اكتب رسالة تتفتح في المستقبل..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
+          <div class="flex gap-2">
+            <input id="capsuleDate" type="date" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <button id="addCapsuleBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold">قفل الكبسولة</button>
+          </div>
+        </div>
+        <div id="capsuleList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- 2. الصلاة والصور -->
+    <section id="tab-prayer" class="tab-pane space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-emerald-100 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-extrabold text-lg text-emerald-700 dark:text-emerald-400">تذكير الصلاة 🕌</h2>
+          <button id="enableNotifBtn" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-[11px] font-bold">تفعيل الإشعارات 🔔</button>
+        </div>
+        <p id="nextPrayerInfo" class="text-xs text-slate-500 dark:text-slate-400 mb-3">جاري تحميل مواقيت القاهرة/الجيزة...</p>
+        <div id="prayerChecks" class="grid grid-cols-1 gap-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-emerald-100 dark:border-slate-800">
+        <h3 class="font-extrabold text-base mb-2">ابعت صورة وأنت بتصلي أو دعاء 📸</h3>
+        <input id="prayerPhotoInput" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-emerald-100 file:text-emerald-700 file:font-bold mb-2" />
+        <input id="prayerNoteInput" type="text" placeholder="اكتب دعاء أو تعليق (مثلاً: تقبل الله منا ومنكم)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 mb-2" />
+        <button id="savePrayerPostBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">حفظ في سجل الصلوات</button>
+        <div id="prayerFeed" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 3. مشمش الباندا والرسم -->
+    <section id="tab-panda" class="tab-pane space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800 text-center">
+        <h2 class="font-extrabold text-lg">مشمش الباندا المشترك 🐼</h2>
+        <p id="pandaMoodText" class="text-xs text-slate-500 dark:text-slate-400 mb-2">مشمش مبسوط بوجودكم سوا!</p>
+        <div class="text-7xl my-2 select-none transition-transform" id="pandaEmoji">🐼</div>
+        <div class="space-y-2 text-xs font-bold my-4 text-right">
+          <div>
+            <div class="flex justify-between mb-1"><span>❤️ السعادة</span><span id="pandaHappy">80</span>%</div>
+            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div id="barHappy" class="h-full bg-rose-500 transition-all" style="width:80%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>🎋 الشبع</span><span id="pandaFood">75</span>%</div>
+            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div id="barFood" class="h-full bg-amber-500 transition-all" style="width:75%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>⚡ الطاقة</span><span id="pandaEnergy">90</span>%</div>
+            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div id="barEnergy" class="h-full bg-sky-500 transition-all" style="width:90%"></div></div>
+          </div>
+        </div>
+        <div class="flex justify-center gap-2">
+          <button onclick="interactPanda('feed')" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold">إطعام 🎋</button>
+          <button onclick="interactPanda('play')" class="px-4 py-2 rounded-xl bg-rose-500 text-white text-sm font-bold">لعب 🎾</button>
+          <button onclick="interactPanda('pet')" class="px-4 py-2 rounded-xl bg-sky-500 text-white text-sm font-bold">طبطبة 🤍</button>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">لوحة الرسم المشتركة 🎨</h2>
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <div class="flex gap-1.5" id="colorPalette">
+            <button data-color="#e11d48" class="w-6 h-6 rounded-full bg-rose-600 ring-2 ring-offset-1 ring-slate-400"></button>
+            <button data-color="#2563eb" class="w-6 h-6 rounded-full bg-blue-600"></button>
+            <button data-color="#16a34a" class="w-6 h-6 rounded-full bg-green-600"></button>
+            <button data-color="#f59e0b" class="w-6 h-6 rounded-full bg-amber-500"></button>
+            <button data-color="#0f172a" class="w-6 h-6 rounded-full bg-slate-900"></button>
+            <button data-color="#ffffff" class="w-6 h-6 rounded-full bg-white border border-slate-300" title="ممحاة"></button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span>السمك</span>
+            <input id="brushSize" type="range" min="2" max="24" value="4" class="w-16 accent-rose-500" />
+          </div>
+        </div>
+        <canvas id="drawCanvas" width="600" height="320" class="w-full h-64 bg-white rounded-2xl border-2 border-dashed border-rose-200 cursor-crosshair"></canvas>
+        <div class="flex gap-2 mt-2">
+          <button id="clearCanvasBtn" class="flex-1 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">مسح</button>
+          <button id="downloadCanvasBtn" class="flex-1 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold">تحميل صورة</button>
+          <button id="saveCanvasBtn" class="flex-1 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold">حفظ للذكرى</button>
+        </div>
+        <div id="drawingGallery" class="grid grid-cols-2 gap-2 mt-3"></div>
+      </div>
+    </section>
+
+    <!-- 4. الأفلام والألعاب والكوبونات والنكت -->
+    <section id="tab-fun" class="tab-pane space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">قائمة الأفلام والمسلسلات 🎬</h2>
+        <div class="space-y-2 mb-3">
+          <input id="movieTitleInput" type="text" placeholder="اسم الفيلم أو المسلسل..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <div class="flex gap-2">
+            <input id="movieNoteInput" type="text" placeholder="ملاحظة (مثلاً: رومانسي / كوميدي)" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <button id="addMovieBtn" class="px-4 py-2 rounded-xl bg-rose-500 text-white text-sm font-bold">+</button>
+          </div>
+        </div>
+        <div id="movieList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-extrabold text-base">تحدي الـ 60 ثانية ⏱️</h2>
+          <span id="timerDisplay" class="px-3 py-1 rounded-xl bg-rose-100 dark:bg-slate-800 text-rose-600 font-extrabold text-sm">60</span>
+        </div>
+        <p id="challengePrompt" class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3"></p>
+        <div class="flex gap-2 mb-3">
+          <button id="startTimerBtn" class="flex-1 py-2 rounded-xl bg-rose-500 text-white text-sm font-bold">ابدأ العداد</button>
+          <button id="newPromptBtn" class="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-sm font-bold">تحدي جديد</button>
+        </div>
+        <textarea id="challengeAnswer" rows="2" placeholder="اكتب إجابتك قبل ما الوقت يخلص..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 mb-2"></textarea>
+        <button id="saveChallengeBtn" class="w-full py-2 rounded-xl bg-indigo-500 text-white text-sm font-bold">حفظ في متحف الذكريات</button>
+        <div id="challengeMuseum" class="mt-3 space-y-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">كوبونات الديون اللطيفة 🎟️</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="newCouponInput" type="text" placeholder="مثلاً: اختيار العشا الجاي..." class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <button id="addCouponBtn" class="px-4 py-2 rounded-xl bg-rose-500 text-white text-sm font-bold">+</button>
+        </div>
+        <div id="couponList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">بورصة النكت والإفيهات 😂</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="newJokeInput" type="text" placeholder="أضف إفيه بينكم..." class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <button id="addJokeBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold">+</button>
+        </div>
+        <div id="jokeList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- 5. الأغاني والراديو والأماكن والإعدادات -->
+    <section id="tab-music" class="tab-pane space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">راديو الأجواء الهادئة 🎧</h2>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="setAmbient('off')" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إيقاف 🔇</button>
+          <button onclick="setAmbient('rain')" class="py-2 rounded-xl bg-sky-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 text-xs font-bold">مطر 🌧️</button>
+          <button onclick="setAmbient('sea')" class="py-2 rounded-xl bg-teal-100 dark:bg-slate-800 text-teal-700 dark:text-teal-300 text-xs font-bold">بحر 🌊</button>
+          <button onclick="setAmbient('cafe')" class="py-2 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-700 dark:text-amber-300 text-xs font-bold">كافيه ☕</button>
+        </div>
+        <p id="ambientStatus" class="text-xs text-slate-400 mt-2 text-center">الأجواء متوقفة</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-1">أغانينا وذكرياتها 🎵</h2>
+        <p class="text-[11px] text-slate-400 mb-3">ضيفوا رابط يوتيوب/سبوتيفاي أو اسم ملف MP3 في نفس الفولدر وهتظهر عند التاني فوراً!</p>
+        <div class="space-y-2 mb-3">
+          <input id="songTitleInput" type="text" placeholder="اسم الأغنية والمطرب" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <input id="songMemoryInput" type="text" placeholder="إيه الذكرى المرتبطة بيها؟" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <input id="songLinkInput" type="text" placeholder="رابط يوتيوب أو اسم ملف mp3 (مثال: song1.mp3)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <button id="addSongBtn" class="w-full py-2 rounded-xl bg-rose-500 text-white text-sm font-bold">إضافة للقائمة المشتركة</button>
+        </div>
+        <input id="songSearchInput" type="text" placeholder="🔍 ابحث في أغانيكم..." class="w-full px-3 py-1.5 text-xs rounded-xl border border-rose-100 dark:border-slate-700 bg-rose-50/40 dark:bg-slate-800 mb-3" />
+        <div id="songList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800">
+        <h2 class="font-extrabold text-base mb-2">أماكننا المميزة 📍</h2>
+        <div class="flex gap-2 mb-2">
+          <input id="placeNameInput" type="text" placeholder="اسم المكان" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <input id="placeNoteInput" type="text" placeholder="ملاحظة قصيرة" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <button id="addPlaceBtn" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">+</button>
+        </div>
+        <div id="placeList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-rose-100 dark:border-slate-800 space-y-3">
+        <h2 class="font-extrabold text-base">الإعدادات والنسخ الاحتياطي ⚙️</h2>
+        <div class="flex gap-2">
+          <input id="newPinInput" type="password" inputmode="numeric" placeholder="كلمة سر جديدة" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          <button id="updatePinBtn" class="px-4 py-2 rounded-xl bg-slate-800 dark:bg-rose-600 text-white text-sm font-bold">تحديث</button>
+        </div>
+        <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button id="exportBtn" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">تصدير نسخة احتياطية ⬇️</button>
+          <label class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold text-center cursor-pointer">
+            استيراد نسخة ⬆️
+            <input id="importInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- شريط التنقل السفلي -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-rose-100 dark:border-slate-800">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 text-[11px] font-bold">
+      <button data-tab="tab-home" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-rose-600">🏠<span>الرئيسية</span></button>
+      <button data-tab="tab-prayer" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">🕌<span>الصلاة</span></button>
+      <button data-tab="tab-panda" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">🐼<span>مشمش</span></button>
+      <button data-tab="tab-fun" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">🎬<span>أفلام وألعاب</span></button>
+      <button data-tab="tab-music" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">🎵<span>أغاني</span></button>
+    </div>
+  </nav>
+
+  <!-- Firebase Realtime SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const FIREBASE_URL = "https://our-space-83274-default-rtdb.firebaseio.com";
+    const syncDot = document.getElementById('syncDot');
+    const syncStatus = document.getElementById('syncStatus');
+
+    const escapeHTML = (str = '') => String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const getLocalToday = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const STORAGE_KEY = 'our_space_v4';
+    const defaultState = {
+      pin: '1234',
+      emergencyIdeas: [
+        'اطلبوا أكلة جديدة مجربتوهاش قبل كده 🍕',
+        'اتصلوا ببعض دلوقتي واحكوا أرخم نكتة عارفينها 😂',
+        'اختاروا فيلم من اللستة وشغلوه حالاً 🎬',
+        'كل واحد يكتب 3 حاجات بيحبها في التاني دلوقتي 💌',
+        'اعملوا قهوة أو شاي واقعدوا 10 دقايق من غير موبايلات ☕'
+      ],
+      vibeQuestions: [
+        'النهاردة أكلتك المفضلة إيه؟',
+        'محتاجين طاقة كام من 10 دلوقتي؟',
+        'لو سافرنا بكرة تروح فين؟',
+        'إيه أكتر كلمة بتفرحك النهاردة؟'
+      ],
+      vibeIndex: 0, vibeAnswers: { me: '', you: '' },
+      capsules: [],
+      prayers: {
+        fajr: { label: 'الفجر', me: false, you: false },
+        dhuhr: { label: 'الظهر', me: false, you: false },
+        asr: { label: 'العصر', me: false, you: false },
+        maghrib: { label: 'المغرب', me: false, you: false },
+        isha: { label: 'العشاء', me: false, you: false }
+      },
+      prayerPosts: [],
+      panda: { happy: 80, food: 75, energy: 90 },
+      drawings: [],
+      movies: [
+        { id: 1, title: 'أول فيلم نتفرج عليه سوا', note: 'اختاروه هنا', watched: false }
+      ],
+      challenges: [
+        'ارسم أو اوصف أول مكان اتقابلنا فيه!',
+        'اوصفني في 3 كلمات بس!',
+        'إيه أكتر موقف مضحك مستحيل تنساه؟',
+        'اكتب دعوة حلوة للتاني من قلبك!'
+      ],
+      challengeIndex: 0, museum: [],
+      coupons: [
+        { id: 1, title: 'إعفاء من النقاش مرة واحدة', used: false, date: '' },
+        { id: 2, title: 'اختيار العشا الجاي', used: false, date: '' },
+        { id: 3, title: 'تحضير قهوة أو شاي', used: false, date: '' }
+      ],
+      jokes: [{ id: 1, text: 'أنا مش متأخر أنا جاي في توقيتي الخاص', count: 3 }],
+      songs: [{ id: 1, title: 'أغنيتنا المفضلة', memory: 'بنسمعها وإحنا رايقين', link: '' }],
+      places: [{ id: 1, name: 'أول لقاء', note: 'أحلى بداية' }]
+    };
+
+    let localPrefs = JSON.parse(localStorage.getItem('our_space_prefs') || '{"dark":false,"currentUser":"أنا"}');
+    const savePrefs = () => localStorage.setItem('our_space_prefs', JSON.stringify(localPrefs));
+
+    let state = loadLocal();
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return mergeState(JSON.parse(raw));
+      } catch { return structuredClone(defaultState); }
+    }
+    function mergeState(parsed) {
+      return {
+        ...defaultState, ...parsed,
+        prayers: { ...defaultState.prayers, ...(parsed.prayers || {}) },
+        panda: { ...defaultState.panda, ...(parsed.panda || {}) },
+        vibeAnswers: { ...defaultState.vibeAnswers, ...(parsed.vibeAnswers || {}) }
+      };
+    }
+
+    let dbRef = null;
+    try {
+      const app = initializeApp({ databaseURL: FIREBASE_URL });
+      const db = getDatabase(app);
+      dbRef = ref(db, 'our_space_data');
+      onValue(dbRef, (snapshot) => {
+        const val = snapshot.val();
+        if (val) {
+          state = mergeState(val);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+        syncDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+        syncStatus.textContent = 'متصل لايف';
+      }, () => {
+        syncDot.className = 'inline-block w-2 h-2 rounded-full bg-rose-500';
+        syncStatus.textContent = 'خطأ في الاتصال';
+      });
+    } catch { syncStatus.textContent = 'وضع محلي'; }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      if (dbRef) set(dbRef, state).catch(() => {});
+    }
+
+    // أغنية الخلفية
+    const bgMusic = document.getElementById('bgMusic');
+    const bgMusicBtn = document.getElementById('bgMusicBtn');
+    bgMusic.volume = 0.28;
+    function toggleBgMusic(forcePlay = false) {
+      if (forcePlay || bgMusic.paused) {
+        bgMusic.play().then(() => { bgMusicBtn.textContent = '🎵'; }).catch(() => { bgMusicBtn.textContent = '🔇'; });
+      } else {
+        bgMusic.pause(); bgMusicBtn.textContent = '🔇';
+      }
+    }
+    bgMusicBtn.onclick = () => toggleBgMusic(false);
+
+    // إيقاف أغنية الخلفية تلقائياً أو أي أغنية أخرى عند تشغيل تراك جديد
+    document.addEventListener('play', function(e) {
+      const allAudio = document.getElementsByTagName('audio');
+      for (let i = 0; i < allAudio.length; i++) {
+        if (allAudio[i] !== e.target) {
+          allAudio[i].pause();
+        }
+      }
+      if (e.target !== bgMusic) {
+        bgMusicBtn.textContent = '🔇';
+      } else {
+        bgMusicBtn.textContent = '🎵';
+      }
+    }, true);
+
+    // القفل
+    const lockScreen = document.getElementById('lockScreen');
+    const pinInput = document.getElementById('pinInput');
+    function tryUnlock() {
+      if (pinInput.value.trim() === String(state.pin)) {
+        lockScreen.classList.add('hidden');
+        document.getElementById('pinError').textContent = '';
+        toggleBgMusic(true);
+      } else {
+        document.getElementById('pinError').textContent = 'كلمة السر غلط، جرب تاني';
+      }
+    }
+    document.getElementById('unlockBtn').onclick = tryUnlock;
+    pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+    document.getElementById('resetPinBtn').onclick = () => alert('كلمة السر الافتراضية 1234. تقدر تغيرها من الإعدادات جوه.');
+    document.getElementById('lockBtn').onclick = () => { pinInput.value = ''; lockScreen.classList.remove('hidden'); };
+    document.getElementById('updatePinBtn').onclick = () => {
+      const p = document.getElementById('newPinInput').value.trim();
+      if (p.length < 3) return alert('اكتب 3 أرقام على الأقل');
+      state.pin = p; saveState();
+      document.getElementById('newPinInput').value = '';
+      alert('تم تحديث كلمة السر عندكم الاتنين!');
+    };
+
+    // مواقيت الصلاة وإشعارات المتصفح (مصر - القاهرة/الجيزة)
+    let prayerTimings = null;
+    let notifiedToday = {};
+    document.getElementById('enableNotifBtn').onclick = () => {
+      if (!('Notification' in window)) return alert('متصفحك لا يدعم الإشعارات');
+      Notification.requestPermission().then(res => {
+        alert(res === 'granted' ? 'تم تفعيل إشعارات الصلاة بنجاح! 🔔' : 'لم يتم السماح بالإشعارات');
+      });
+    };
+    async function fetchPrayerTimes() {
+      try {
+        const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5');
+        const data = await res.json();
+        if (data.data && data.data.timings) {
+          prayerTimings = data.data.timings;
+          checkPrayerAlerts();
+        }
+      } catch {
+        document.getElementById('nextPrayerInfo').textContent = 'تعذر جلب مواقيت الصلاة الآن';
+      }
+    }
+    function checkPrayerAlerts() {
+      if (!prayerTimings) return;
+      const now = new Date();
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const map = [
+        { k: 'Fajr', ar: 'الفجر' }, { k: 'Dhuhr', ar: 'الظهر' },
+        { k: 'Asr', ar: 'العصر' }, { k: 'Maghrib', ar: 'المغرب' }, { k: 'Isha', ar: 'العشاء' }
+      ];
+      let nextP = null;
+      const banner = document.getElementById('prayerBanner');
+      let showBanner = false;
+      for (const p of map) {
+        const [h, m] = prayerTimings[p.k].split(':').map(Number);
+        const pMin = h * 60 + m;
+        const diff = pMin - curMin;
+        if (diff > 0 && !nextP) nextP = { ...p, time: prayerTimings[p.k], diff };
+        if (diff >= -5 && diff <= 10) {
+          showBanner = true;
+          banner.textContent = diff <= 0 ? `🕌 حان الآن موعد صلاة ${p.ar} — تقبل الله!` : `🕌 متبقي ${diff} دقيقة على صلاة ${p.ar}`;
+          banner.classList.remove('hidden');
+          banner.onclick = () => document.querySelector('[data-tab="tab-prayer"]').click();
+          const key = `${getLocalToday()}_${p.k}`;
+          if (diff === 0 && !notifiedToday[key] && 'Notification' in window && Notification.permission === 'granted') {
+            notifiedToday[key] = true;
+            new Notification('مساحتنا الخاصة 🕌', { body: `حان الآن موعد صلاة ${p.ar}` });
+          }
+        }
+      }
+      if (!showBanner) banner.classList.add('hidden');
+      document.getElementById('nextPrayerInfo').textContent = nextP
+        ? `الصلاة القادمة: ${nextP.ar} الساعة ${nextP.time} (متبقي ${Math.floor(nextP.diff/60)} س و ${nextP.diff%60} د)`
+        : 'انتهت صلوات اليوم، تصبحون على خير';
+    }
+    fetchPrayerTimes();
+    setInterval(checkPrayerAlerts, 60000);
+
+    // النسخ الاحتياطي
+    document.getElementById('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `our-space-backup-${getLocalToday()}.json`; a.click();
+    };
+    document.getElementById('importInput').onchange = (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try { state = mergeState(JSON.parse(ev.target.result)); saveState(); renderAll(); alert('تم الاستيراد بنجاح!'); }
+        catch { alert('الملف غير صالح!'); }
+      };
+      r.readAsText(file);
+    };
+
+    // الوضع الليلي والمستخدم والتبويبات
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', localPrefs.dark);
+      document.getElementById('themeBtn').textContent = localPrefs.dark ? '☀️' : '🌙';
+    }
+    document.getElementById('themeBtn').onclick = () => { localPrefs.dark = !localPrefs.dark; savePrefs(); applyTheme(); };
+    document.getElementById('switchUserBtn').onclick = () => {
+      localPrefs.currentUser = localPrefs.currentUser === 'أنا' ? 'إنت' : 'أنا';
+      document.getElementById('userLabel').textContent = localPrefs.currentUser;
+      savePrefs();
+    };
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.getElementById(btn.dataset.tab).classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-rose-600'); b.classList.add('text-slate-400'); });
+        btn.classList.remove('text-slate-400'); btn.classList.add('text-rose-600');
+      };
+    });
+
+    // قائمة الأفلام والمسلسلات
+    function renderMovies() {
+      const list = state.movies || [];
+      document.getElementById('movieList').innerHTML = list.map(m => `
+        <div class="p-3 rounded-2xl border ${m.watched ? 'border-emerald-200 bg-emerald-50/70 dark:bg-slate-800 opacity-75' : 'border-rose-100 bg-rose-50/50 dark:bg-slate-800'} flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm ${m.watched ? 'line-through' : ''}">${escapeHTML(m.title)}</div>
+            ${m.note ? `<div class="text-xs text-slate-500">${escapeHTML(m.note)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleMovie(${m.id})" class="px-2.5 py-1 rounded-xl text-[11px] font-bold ${m.watched ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600'}">${m.watched ? 'اتفرجنا ✓' : 'لسه'}</button>
+            <button onclick="delMovie(${m.id})" class="text-xs px-1">🗑️</button>
+          </div>
+        </div>`).join('');
+    }
+    window.toggleMovie = (id) => { const m = (state.movies || []).find(x => x.id === id); if (m) { m.watched = !m.watched; saveState(); renderMovies(); } };
+    window.delMovie = (id) => { state.movies = (state.movies || []).filter(x => x.id !== id); saveState(); renderMovies(); };
+    document.getElementById('addMovieBtn').onclick = () => {
+      const title = document.getElementById('movieTitleInput').value.trim(); if (!title) return;
+      state.movies = state.movies || [];
+      state.movies.unshift({ id: Date.now(), title, note: document.getElementById('movieNoteInput').value.trim(), watched: false });
+      saveState(); renderMovies();
+      document.getElementById('movieTitleInput').value = '';
+      document.getElementById('movieNoteInput').value = '';
+    };
+
+    // الطوارئ
+    document.getElementById('emergencyBtn').onclick = () => {
+      const list = state.emergencyIdeas || defaultState.emergencyIdeas;
+      document.getElementById('emergencyResult').textContent = list[Math.floor(Math.random() * list.length)];
+    };
+    document.getElementById('addEmergencyBtn').onclick = () => {
+      const v = document.getElementById('newEmergencyInput').value.trim(); if (!v) return;
+      state.emergencyIdeas = state.emergencyIdeas || [];
+      state.emergencyIdeas.push(v); saveState();
+      document.getElementById('newEmergencyInput').value = '';
+      alert('تمت إضافة الاقتراح وظهر عند الطرف التاني!');
+    };
+
+    // مقياس التوافق
+    function renderVibe() {
+      const qs = state.vibeQuestions || defaultState.vibeQuestions;
+      document.getElementById('vibeQuestion').textContent = qs[state.vibeIndex % qs.length];
+    }
+    document.getElementById('nextVibeBtn').onclick = () => {
+      state.vibeIndex = (state.vibeIndex + 1) % state.vibeQuestions.length;
+      state.vibeAnswers = { me: '', you: '' };
+      document.getElementById('vibeMeInput').value = '';
+      document.getElementById('vibeYouInput').value = '';
+      document.getElementById('vibeResult').textContent = '';
+      saveState(); renderVibe();
+    };
+    document.getElementById('saveVibeBtn').onclick = () => {
+      state.vibeAnswers.me = document.getElementById('vibeMeInput').value.trim() || state.vibeAnswers.me;
+      state.vibeAnswers.you = document.getElementById('vibeYouInput').value.trim() || state.vibeAnswers.you;
+      saveState();
+      document.getElementById('vibeResult').textContent = 'تم حفظ الإجابات لايف! دوسوا "كشف التوافق".';
+    };
+    document.getElementById('revealVibeBtn').onclick = () => {
+      const a = state.vibeAnswers.me, b = state.vibeAnswers.you;
+      if (!a || !b) return (document.getElementById('vibeResult').textContent = 'لازم انتوا الاتنين تكتبوا إجابتكم الأول!');
+      const match = a.toLowerCase() === b.toLowerCase() ? 'تطابق 100%!' : 'إجابات مختلفة بس لطيفة';
+      document.getElementById('vibeResult').innerHTML = `أنا: <span class="text-rose-600">${escapeHTML(a)}</span> | إنت: <span class="text-indigo-500">${escapeHTML(b)}</span> — <b>${match}</b>`;
+    };
+
+    // كبسولة الزمن
+    function renderCapsules() {
+      const list = state.capsules || [];
+      const today = getLocalToday();
+      document.getElementById('capsuleList').innerHTML = list.map((c, idx) => {
+        const open = today >= c.date;
+        return `<div class="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+          <div class="flex justify-between items-center text-xs text-slate-400 mb-1">
+            <span>تفتح في: ${escapeHTML(c.date)}</span>
+            <div class="flex items-center gap-2"><span>${open ? 'مفتوحة 🔓' : 'مقفولة 🔒'}</span><button onclick="delCapsule(${idx})" class="text-rose-500">🗑️</button></div>
+          </div>
+          <div>${open ? escapeHTML(c.text) : 'رسالة سرية حتى يأتي موعدها...'}</div>
+        </div>`;
+      }).join('');
+    }
+    window.delCapsule = (i) => { state.capsules.splice(i, 1); saveState(); renderCapsules(); };
+    document.getElementById('addCapsuleBtn').onclick = () => {
+      const text = document.getElementById('capsuleText').value.trim();
+      const date = document.getElementById('capsuleDate').value;
+      if (!text || !date) return alert('اكتب الرسالة واختار التاريخ');
+      state.capsules = state.capsules || [];
+      state.capsules.unshift({ text, date }); saveState();
+      document.getElementById('capsuleText').value = ''; renderCapsules();
+    };
+
+    // الصلاة والصور
+    function renderPrayers() {
+      document.getElementById('prayerChecks').innerHTML = Object.entries(state.prayers).map(([k, p]) => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 dark:bg-slate-800">
+          <span class="font-bold text-sm">${escapeHTML(p.label)}</span>
+          <div class="flex gap-2">
+            <button onclick="togglePrayer('${k}','me')" class="px-3 py-1 rounded-xl text-xs font-bold ${p.me ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-500'}">أنا ${p.me ? '✓' : ''}</button>
+            <button onclick="togglePrayer('${k}','you')" class="px-3 py-1 rounded-xl text-xs font-bold ${p.you ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-500'}">إنت ${p.you ? '✓' : ''}</button>
+          </div>
+        </div>`).join('');
+    }
+    window.togglePrayer = (k, who) => { state.prayers[k][who] = !state.prayers[k][who]; saveState(); renderPrayers(); };
+    function renderPrayerFeed() {
+      const list = state.prayerPosts || [];
+      document.getElementById('prayerFeed').innerHTML = list.map((p, idx) => `
+        <div class="rounded-2xl overflow-hidden border border-emerald-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 relative">
+          <button onclick="delPrayerPost(${idx})" class="absolute top-2 left-2 bg-white/80 rounded-full px-1.5 py-0.5 text-xs">🗑️</button>
+          ${p.img ? `<img src="${p.img}" class="w-full h-40 object-cover" />` : ''}
+          <div class="p-3 text-xs"><p class="font-bold">${escapeHTML(p.note || 'تقبل الله منا ومنكم')}</p><span class="text-slate-400">${escapeHTML(p.who)} • ${escapeHTML(p.date)}</span></div>
+        </div>`).join('');
+    }
+    window.delPrayerPost = (i) => { state.prayerPosts.splice(i, 1); saveState(); renderPrayerFeed(); };
+    document.getElementById('savePrayerPostBtn').onclick = () => {
+      const file = document.getElementById('prayerPhotoInput').files[0];
+      const note = document.getElementById('prayerNoteInput').value.trim();
+      const savePost = (img) => {
+        state.prayerPosts = state.prayerPosts || [];
+        state.prayerPosts.unshift({ img, note, who: localPrefs.currentUser, date: new Date().toLocaleDateString('ar-EG') });
+        if (state.prayerPosts.length > 6) state.prayerPosts.pop();
+        saveState(); renderPrayerFeed();
+        document.getElementById('prayerPhotoInput').value = '';
+        document.getElementById('prayerNoteInput').value = '';
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            const scale = Math.min(450 / img.width, 1);
+            c.width = img.width * scale; c.height = img.height * scale;
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            savePost(c.toDataURL('image/jpeg', 0.5));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else savePost('');
+    };
+
+    // مشمش الباندا
+    function renderPanda() {
+      const { happy, food, energy } = state.panda;
+      document.getElementById('pandaHappy').textContent = happy;
+      document.getElementById('pandaFood').textContent = food;
+      document.getElementById('pandaEnergy').textContent = energy;
+      document.getElementById('barHappy').style.width = happy + '%';
+      document.getElementById('barFood').style.width = food + '%';
+      document.getElementById('barEnergy').style.width = energy + '%';
+      const avg = (happy + food + energy) / 3;
+      document.getElementById('pandaMoodText').textContent = avg >= 80 ? 'مشمش في قمة السعادة بيكم! 💖' : avg >= 50 ? 'مشمش كويس بس محتاج شوية دلع' : 'مشمش زعلان ومحتاج أكل ولعب!';
+    }
+    window.interactPanda = (act) => {
+      const e = document.getElementById('pandaEmoji');
+      if (act === 'feed') state.panda.food = Math.min(100, state.panda.food + 10);
+      if (act === 'play') { state.panda.happy = Math.min(100, state.panda.happy + 10); state.panda.energy = Math.max(10, state.panda.energy - 5); }
+      if (act === 'pet') state.panda.happy = Math.min(100, state.panda.happy + 5);
+      e.style.transform = 'scale(1.18)'; setTimeout(() => e.style.transform = 'scale(1)', 200);
+      saveState(); renderPanda();
+    };
+
+    // لوحة الرسم
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    let drawing = false, brushColor = '#e11d48';
+    document.querySelectorAll('#colorPalette button').forEach(b => {
+      b.onclick = () => {
+        brushColor = b.dataset.color;
+        document.querySelectorAll('#colorPalette button').forEach(x => x.classList.remove('ring-2','ring-offset-1','ring-slate-400'));
+        b.classList.add('ring-2','ring-offset-1','ring-slate-400');
+      };
+    });
+    function pos(e) {
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+    }
+    const start = (e) => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return; const p = pos(e);
+      ctx.strokeStyle = brushColor; ctx.lineWidth = Number(document.getElementById('brushSize').value);
+      ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault();
+    };
+    const end = () => drawing = false;
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); canvas.addEventListener('touchend', end);
+    document.getElementById('clearCanvasBtn').onclick = () => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); };
+    document.getElementById('downloadCanvasBtn').onclick = () => { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'drawing.png'; a.click(); };
+    function renderGallery() {
+      const list = state.drawings || [];
+      document.getElementById('drawingGallery').innerHTML = list.map((d, idx) => `
+        <div class="relative"><img src="${d}" class="rounded-xl border border-rose-100 bg-white w-full h-24 object-contain" />
+        <button onclick="delDrawing(${idx})" class="absolute top-1 left-1 bg-white/80 rounded-full px-1 text-[10px]">🗑️</button></div>`).join('');
+    }
+    window.delDrawing = (i) => { state.drawings.splice(i, 1); saveState(); renderGallery(); };
+    document.getElementById('saveCanvasBtn').onclick = () => {
+      state.drawings = state.drawings || [];
+      state.drawings.unshift(canvas.toDataURL('image/jpeg', 0.6));
+      if (state.drawings.length > 6) state.drawings.pop();
+      saveState(); renderGallery();
+    };
+
+    // تحدي الـ 60 ثانية
+    let timerInt = null, seconds = 60;
+    function renderChallenge() {
+      const qs = state.challenges || defaultState.challenges;
+      document.getElementById('challengePrompt').textContent = qs[state.challengeIndex % qs.length];
+      const mus = state.museum || [];
+      document.getElementById('challengeMuseum').innerHTML = mus.map((m, idx) => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs flex justify-between gap-2">
+          <div><b>${escapeHTML(m.prompt)}</b><p class="mt-1">${escapeHTML(m.ans)}</p></div>
+          <button onclick="delMuseum(${idx})" class="text-rose-500 self-start">🗑️</button>
+        </div>`).join('');
+    }
+    window.delMuseum = (i) => { state.museum.splice(i, 1); saveState(); renderChallenge(); };
+    document.getElementById('newPromptBtn').onclick = () => { state.challengeIndex = (state.challengeIndex + 1) % state.challenges.length; saveState(); renderChallenge(); };
+    document.getElementById('startTimerBtn').onclick = () => {
+      clearInterval(timerInt); seconds = 60; document.getElementById('timerDisplay').textContent = seconds;
+      timerInt = setInterval(() => { seconds--; document.getElementById('timerDisplay').textContent = seconds; if (seconds <= 0) { clearInterval(timerInt); alert('الوقت خلص! احفظ إجابتك'); } }, 1000);
+    };
+    document.getElementById('saveChallengeBtn').onclick = () => {
+      const ans = document.getElementById('challengeAnswer').value.trim(); if (!ans) return;
+      state.museum = state.museum || [];
+      state.museum.unshift({ prompt: state.challenges[state.challengeIndex % state.challenges.length], ans });
+      saveState(); document.getElementById('challengeAnswer').value = ''; renderChallenge();
+    };
+
+    // الكوبونات والنكت
+    function renderCoupons() {
+      const list = state.coupons || [];
+      document.getElementById('couponList').innerHTML = list.map(c => `
+        <div class="p-3 rounded-2xl border ${c.used ? 'border-slate-200 bg-slate-100 dark:bg-slate-800 opacity-60' : 'border-rose-200 bg-rose-50 dark:bg-slate-800'} flex items-center justify-between gap-2">
+          <div><div class="font-bold text-xs">${escapeHTML(c.title)}</div>${c.used ? `<div class="text-[10px] text-slate-400">مستهلك • ${escapeHTML(c.date)}</div>` : ''}</div>
+          <div class="flex items-center gap-1">${c.used ? '<span class="text-xs">✔️</span>' : `<button onclick="useCoupon(${c.id})" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-bold">استخدام</button>`}<button onclick="delCoupon(${c.id})" class="text-xs px-1">🗑️</button></div>
+        </div>`).join('');
+    }
+    window.useCoupon = (id) => { const c = state.coupons.find(x => x.id === id); if (c) { c.used = true; c.date = new Date().toLocaleDateString('ar-EG'); saveState(); renderCoupons(); } };
+    window.delCoupon = (id) => { state.coupons = state.coupons.filter(x => x.id !== id); saveState(); renderCoupons(); };
+    document.getElementById('addCouponBtn').onclick = () => {
+      const t = document.getElementById('newCouponInput').value.trim(); if (!t) return;
+      state.coupons = state.coupons || [];
+      state.coupons.unshift({ id: Date.now(), title: t, used: false, date: '' });
+      saveState(); document.getElementById('newCouponInput').value = ''; renderCoupons();
+    };
+
+    function renderJokes() {
+      const sorted = [...(state.jokes || [])].sort((a,b) => b.count - a.count);
+      document.getElementById('jokeList').innerHTML = sorted.map(j => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 dark:bg-slate-800 gap-2">
+          <span class="text-xs font-bold">${escapeHTML(j.text)}</span>
+          <div class="flex items-center gap-1"><button onclick="bumpJoke(${j.id})" class="px-2.5 py-1 rounded-xl bg-amber-500 text-white text-xs font-bold">+1 (${j.count})</button><button onclick="delJoke(${j.id})" class="text-xs px-1">🗑️</button></div>
+        </div>`).join('');
+    }
+    window.bumpJoke = (id) => { const j = state.jokes.find(x => x.id === id); if (j) { j.count++; saveState(); renderJokes(); } };
+    window.delJoke = (id) => { state.jokes = state.jokes.filter(x => x.id !== id); saveState(); renderJokes(); };
+    document.getElementById('addJokeBtn').onclick = () => {
+      const t = document.getElementById('newJokeInput').value.trim(); if (!t) return;
+      state.jokes = state.jokes || [];
+      state.jokes.push({ id: Date.now(), text: t, count: 1 });
+      saveState(); document.getElementById('newJokeInput').value = ''; renderJokes();
+    };
+
+    // راديو الأجواء
+    let audioCtx = null, noiseNode = null;
+    window.setAmbient = (mode) => {
+      if (noiseNode) { try { noiseNode.stop(); } catch {} noiseNode = null; }
+      const st = document.getElementById('ambientStatus');
+      if (mode === 'off') { st.textContent = 'الأجواء متوقفة'; return; }
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.15;
+      const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = mode === 'rain' ? 'lowpass' : mode === 'sea' ? 'bandpass' : 'highpass';
+      filter.frequency.value = mode === 'rain' ? 700 : mode === 'sea' ? 350 : 1200;
+      const gain = audioCtx.createGain(); gain.gain.value = 0.08;
+      src.connect(filter).connect(gain).connect(audioCtx.destination);
+      src.start(); noiseNode = src;
+      st.textContent = mode === 'rain' ? 'شغال: صوت مطر هادئ 🌧️' : mode === 'sea' ? 'شغال: صوت بحر 🌊' : 'شغال: أجواء كافيه ☕';
+    };
+
+    // الأغاني والأماكن
+    document.getElementById('songSearchInput').addEventListener('input', renderSongs);
+    function renderSongs() {
+      const q = (document.getElementById('songSearchInput').value || '').trim().toLowerCase();
+      const list = (state.songs || []).filter(s => !q || (s.title || '').toLowerCase().includes(q) || (s.memory || '').toLowerCase().includes(q));
+      document.getElementById('songList').innerHTML = list.map(s => {
+        const isMp3 = s.link && s.link.toLowerCase().endsWith('.mp3');
+        return `<div class="p-3 rounded-2xl bg-rose-50/60 dark:bg-slate-800 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div><div class="font-bold text-sm">${escapeHTML(s.title)}</div><div class="text-xs text-slate-500">${escapeHTML(s.memory)}</div></div>
+            <div class="flex items-center gap-1">
+              ${s.link && !isMp3 ? `<a href="${escapeHTML(s.link)}" target="_blank" class="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold">فتح</a>` : ''}
+              <button onclick="delSong(${s.id})" class="text-xs px-1">🗑️</button>
+            </div>
+          </div>
+          ${isMp3 ? `<audio controls playsinline class="w-full h-8"><source src="${escapeHTML(s.link)}" type="audio/mpeg"></audio>` : ''}
+        </div>`;
+      }).join('');
+    }
+    window.delSong = (id) => { state.songs = state.songs.filter(x => x.id !== id); saveState(); renderSongs(); };
+    document.getElementById('addSongBtn').onclick = () => {
+      const title = document.getElementById('songTitleInput').value.trim(); if (!title) return;
+      state.songs = state.songs || [];
+      state.songs.unshift({ id: Date.now(), title, memory: document.getElementById('songMemoryInput').value.trim(), link: document.getElementById('songLinkInput').value.trim() });
+      saveState(); renderSongs();
+      document.getElementById('songTitleInput').value = '';
+      document.getElementById('songMemoryInput').value = '';
+      document.getElementById('songLinkInput').value = '';
+    };
+
+    function renderPlaces() {
+      const list = state.places || [];
+      document.getElementById('placeList').innerHTML = list.map(p => `
+        <div class="p-3 rounded-2xl bg-emerald-50/60 dark:bg-slate-800 text-xs flex justify-between items-center">
+          <div><b>📍 ${escapeHTML(p.name)}</b> — <span class="text-slate-500">${escapeHTML(p.note)}</span></div>
+          <button onclick="delPlace(${p.id})" class="text-xs px-1">🗑️</button>
+        </div>`).join('');
+    }
+    window.delPlace = (id) => { state.places = state.places.filter(x => x.id !== id); saveState(); renderPlaces(); };
+    document.getElementById('addPlaceBtn').onclick = () => {
+      const name = document.getElementById('placeNameInput').value.trim(); if (!name) return;
+      state.places = state.places || [];
+      state.places.unshift({ id: Date.now(), name, note: document.getElementById('placeNoteInput').value.trim() });
+      saveState(); renderPlaces();
+      document.getElementById('placeNameInput').value = '';
+      document.getElementById('placeNoteInput').value = '';
+    };
+
+    function renderAll() {
+      renderVibe(); renderCapsules(); renderPrayers(); renderPrayerFeed();
+      renderPanda(); renderGallery(); renderMovies(); renderChallenge();
+      renderCoupons(); renderJokes(); renderSongs(); renderPlaces();
+    }
+
+    applyTheme();
+    document.getElementById('userLabel').textContent = localPrefs.currentUser;
+    renderAll();
+  </script>
+</body>
+</html>
