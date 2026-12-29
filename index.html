@@ -22,16 +22,15 @@
   <!-- كود إشعارات OneSignal المعدل لمسار GitHub Pages -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.init({
-        appId: "42025619-487b-468d-8a77-9594b1065edb",
-        serviceWorkerParam: { scope: "/our-space-2/" },
-        serviceWorkerPath: "/our-space-2/OneSignalSDKWorker.js",
-      });
-      await OneSignal.Slidedown.promptPush();
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "d0c1ac50-4d9b-449e-9516-07269a63ciba",
+      serviceWorkerParam: { scope: "/our-space-2/" },
+      serviceWorkerPath: "/our-space-2/OneSignalSDKWorker.js",
     });
-  </script>
+  });
+</script>
   <style>
     * { font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
     body { transition: background-color .25s, color .25s; }
